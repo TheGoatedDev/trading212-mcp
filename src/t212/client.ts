@@ -135,9 +135,9 @@ export function createT212Client(cred: T212Credential, opts: ClientOptions = {})
   const now = opts.now ?? Date.now;
   const maxWait = opts.maxRetryWaitMs ?? 5_000;
   const cache = new Map<string, { until: number; value: unknown }>();
-  // Per-tool-call stats; ALS keeps concurrent HTTP calls from clobbering each other.
-  const als = new AsyncLocalStorage<CallStats>();
-  const st = (): CallStats => als.getStore() ?? { retryCount: 0, pageCount: 0 };
+  // Per-tool-call stats; AsyncLocalStorage keeps concurrent HTTP calls from clobbering each other.
+  const statsStore = new AsyncLocalStorage<CallStats>();
+  const st = (): CallStats => statsStore.getStore() ?? { retryCount: 0, pageCount: 0 };
 
   // GETs retry once after a short rate-limit reset; POSTs never retry (T212 orders/exports are not idempotent).
   const fetchWithRetry: typeof fetch = async (input, init) => {
@@ -226,7 +226,7 @@ export function createT212Client(cred: T212Credential, opts: ClientOptions = {})
   async function track<T>(fn: () => Promise<T>, onStats?: (s: CallStats) => void): Promise<T> {
     const stats: CallStats = { retryCount: 0, pageCount: 0 };
     try {
-      return await als.run(stats, fn);
+      return await statsStore.run(stats, fn);
     } finally {
       onStats?.(stats);
     }

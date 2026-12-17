@@ -1,0 +1,2 @@
+[files]
+extend-exclude = ["spec/", "src/t212/schema.d.ts", "pnpm-lock.yaml", "drizzle/"]
