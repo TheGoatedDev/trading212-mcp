@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) await import("./telemetry/instrumentation.ts");
+
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { stdioEnv } from "./env.ts";
 import { createMcpServer } from "./server.ts";

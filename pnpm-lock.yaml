@@ -207,6 +207,9 @@ catalogs:
     '@opentelemetry/api':
       specifier: 1.10.0
       version: 1.10.0
+    '@opentelemetry/context-async-hooks':
+      specifier: 3.1.2
+      version: 3.1.2
     '@opentelemetry/exporter-trace-otlp-http':
       specifier: 0.302.0
       version: 0.302.0
@@ -339,6 +342,9 @@ importers:
       '@commitlint/config-conventional':
         specifier: 'catalog:'
         version: 21.3.0
+      '@opentelemetry/context-async-hooks':
+        specifier: 'catalog:'
+        version: 3.1.2(@opentelemetry/api@1.10.0)
       '@types/better-sqlite3':
         specifier: 'catalog:'
         version: 7.6.13

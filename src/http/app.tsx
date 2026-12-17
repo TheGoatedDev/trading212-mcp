@@ -1,4 +1,6 @@
 import { mcpAuthRouter, StreamableHTTPTransport } from "@hono/mcp";
+import { httpInstrumentationMiddleware } from "@hono/otel";
+import { trace } from "@opentelemetry/api";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
@@ -12,6 +14,8 @@ import {
   type T212Credential,
   T212Error,
 } from "../t212/client.ts";
+import { asRootEvent, event } from "../telemetry/event.ts";
+import type { EventFields } from "../telemetry/fields.ts";
 import { LoginPage, MessagePage } from "./login.tsx";
 import { SqliteOAuthProvider } from "./oauth-provider.ts";
 
@@ -104,6 +108,18 @@ export function createApp(deps: AppDeps) {
 
   const app = new Hono();
 
+  // The request span is the wide event; strip the query so OAuth params never reach telemetry.
+  app.use(
+    httpInstrumentationMiddleware({
+      captureRequestHeaders: ["user-agent", "content-type", "content-length"],
+      getUrlFull: (c) => {
+        const u = new URL(c.req.url);
+        return `${publicUrl.origin}${u.pathname}`;
+      },
+    }),
+  );
+  app.use((_c, next) => asRootEvent(trace.getActiveSpan(), next));
+
   app.get("/", (c) =>
     c.text(
       `trading212-mcp: read-only Trading 212 MCP server. Connect your MCP client to ${resourceUrl.href}`,
@@ -130,7 +146,10 @@ export function createApp(deps: AppDeps) {
     const requestId = field("request_id");
     const env = field("env") === "live" ? "live" : "demo";
 
+    const result = (r: EventFields["app.auth.result"]) => event.set({ "app.auth.result": r });
+
     if (recentFailures(ip).length >= LOGIN_MAX_FAILURES) {
+      result("rate_limited");
       return c.html(
         <MessagePage
           title="Too many attempts"
@@ -142,6 +161,7 @@ export function createApp(deps: AppDeps) {
 
     const pending = provider.takePending(requestId);
     if (!pending) {
+      result("expired_request");
       return c.html(
         <MessagePage
           title="Login link expired"
@@ -151,6 +171,7 @@ export function createApp(deps: AppDeps) {
       );
     }
     const clientName = pending.client.client_name ?? "An MCP client";
+    event.set({ "app.oauth.client_id": pending.client.client_id });
     const again = (error: string, status: 400 | 401 | 502) =>
       c.html(
         <LoginPage
@@ -165,6 +186,7 @@ export function createApp(deps: AppDeps) {
 
     if (!verifyPassword(field("password"), deps.adminPasswordHash)) {
       failures.set(ip, [...recentFailures(ip), now()]);
+      result("bad_password");
       return again("Wrong admin password.", 401);
     }
     failures.delete(ip);
@@ -177,6 +199,11 @@ export function createApp(deps: AppDeps) {
       try {
         await createT212Client(cred, { fetch: deps.fetch }).accountSummary();
       } catch (err) {
+        result(
+          err instanceof T212Error && err.code === "unauthorized"
+            ? "bad_t212_credentials"
+            : "t212_error",
+        );
         if (err instanceof T212Error && err.code === "unauthorized") {
           return again(`Trading 212 rejected these credentials for the ${env} account.`, 400);
         }
@@ -193,10 +220,13 @@ export function createApp(deps: AppDeps) {
       }
       saveCredential(cred);
       provider.revokeAll();
+      event.set({ "app.auth.credential_replaced": true, "app.t212.env": env });
     } else if (!loadCredential()) {
+      result("missing_credentials");
       return again("Enter your Trading 212 API key and secret.", 400);
     }
 
+    result("ok");
     return c.redirect(provider.completeAuthorization(requestId), 302);
   });
 
@@ -205,7 +235,9 @@ export function createApp(deps: AppDeps) {
     bearerAuth({
       verifyToken: async (token, c) => {
         try {
-          c.set("auth" as never, (await provider.verifyAccessToken(token)) as never);
+          const info = await provider.verifyAccessToken(token);
+          c.set("auth" as never, info as never);
+          event.set({ "app.oauth.client_id": info.clientId });
           return true;
         } catch {
           return false;
@@ -222,7 +254,8 @@ export function createApp(deps: AppDeps) {
     async (c) => {
       // Stateless: one server + transport per request.
       const server = createMcpServer(getClient, "http");
-      const transport = new StreamableHTTPTransport();
+      // JSON responses: the request (and its span) stays open until the tool result is ready.
+      const transport = new StreamableHTTPTransport({ enableJsonResponse: true });
       await server.connect(transport);
       return transport.handleRequest(c);
     },

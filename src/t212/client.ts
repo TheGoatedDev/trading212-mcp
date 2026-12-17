@@ -40,6 +40,8 @@ export interface CallStats {
   retryCount: number;
   pageCount: number;
   cacheHit?: boolean;
+  callCount?: number;
+  durationMs?: number;
 }
 
 export interface ClientOptions {
@@ -142,16 +144,23 @@ export function createT212Client(cred: T212Credential, opts: ClientOptions = {})
     const req = new Request(input, init);
     const url = new URL(req.url);
     st().endpoint = `${req.method} ${url.pathname}`;
-    let res = await baseFetch(req.clone());
+    const started = performance.now();
+    const timed = async () => {
+      const r = await baseFetch(req.clone());
+      st().callCount = (st().callCount ?? 0) + 1;
+      return r;
+    };
+    let res = await timed();
     if (res.status === 429 && req.method === "GET") {
       const reset = Number(res.headers.get("x-ratelimit-reset"));
       const wait = reset ? reset * 1000 - now() : Number.POSITIVE_INFINITY;
       if (wait <= maxWait) {
         await sleep(Math.max(wait, 0) + 50);
         st().retryCount++;
-        res = await baseFetch(req.clone());
+        res = await timed();
       }
     }
+    st().durationMs = Math.round((st().durationMs ?? 0) + performance.now() - started);
     st().statusCode = res.status;
     const remaining = res.headers.get("x-ratelimit-remaining");
     if (remaining !== null) st().rateLimitRemaining = Number(remaining);

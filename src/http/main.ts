@@ -1,3 +1,5 @@
+if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) await import("../telemetry/instrumentation.ts");
+
 import { serve } from "@hono/node-server";
 import pino from "pino";
 import { parseKey } from "../crypto.ts";

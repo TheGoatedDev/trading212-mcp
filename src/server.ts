@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { MAX_PAGE_SIZE, MAX_PAGES, type T212Client, T212Error } from "./t212/client.ts";
-import { withToolEvent } from "./telemetry/event.ts";
+import { event, withToolEvent } from "./telemetry/event.ts";
 
 export type GetClient = (authInfo?: {
   clientId: string;
@@ -57,10 +57,12 @@ export function createMcpServer(getClient: GetClient, transport: "stdio" | "http
           { tool: name, transport, clientName: server.server.getClientVersion()?.name },
           async (setStats) => {
             const client = await getClient(extra?.authInfo);
+            event.set({ "app.t212.env": client.env });
             try {
               return ok(await client.track(() => run(client, args), setStats));
             } catch (err) {
               if (err instanceof T212Error) {
+                event.set({ "app.t212.error_code": err.code, "app.error.code": err.code });
                 return { isError: true, content: [{ type: "text", text: err.message }] };
               }
               throw err;
