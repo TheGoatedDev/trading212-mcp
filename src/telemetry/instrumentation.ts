@@ -27,3 +27,5 @@ const shutdown = () => {
 };
 process.once("SIGTERM", shutdown);
 process.once("SIGINT", shutdown);
+// stdio: the client closing stdin ends the process with no signal; flush buffered spans first.
+process.once("beforeExit", shutdown);
