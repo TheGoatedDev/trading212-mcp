@@ -112,6 +112,31 @@ describe("MCP tools", () => {
     });
   });
 
+  it("get_position reports a missing position when Trading 212 answers 404", async () => {
+    // Live API returns 404 (not []) for a ticker with no open position.
+    const { call } = await connect((u) =>
+      u.pathname === `${P}/positions` ? new Response("", { status: 404 }) : undefined,
+    );
+    const r = await call("get_position", { ticker: "ZZZZ_US_EQ" });
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent).toEqual({
+      found: false,
+      message: "No open position for ZZZZ_US_EQ.",
+    });
+  });
+
+  it("get_order and get_pie explain a 404 instead of a bare error", async () => {
+    const { call } = await connect(() => new Response("", { status: 404 }));
+    expect((await call("get_order", { id: 1 })).structuredContent).toEqual({
+      found: false,
+      message: "No pending order with id 1. Filled and cancelled orders are in get_order_history.",
+    });
+    expect((await call("get_pie", { id: 2 })).structuredContent).toEqual({
+      found: false,
+      message: "No pie with id 2. Use list_pies to see pie ids.",
+    });
+  });
+
   it("history tools page with maxPages and return nextCursor", async () => {
     for (const [tool, path] of [
       ["get_order_history", `${P}/history/orders`],

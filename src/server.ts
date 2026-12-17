@@ -21,6 +21,16 @@ function ok(data: Json): CallToolResult {
 
 const READ = { readOnlyHint: true, openWorldHint: true } as const;
 
+/** Trading 212 answers 404 for an unknown id; turn that into a result the model can act on. */
+async function orNotFound(p: Promise<Json>, message: string): Promise<Json> {
+  try {
+    return await p;
+  } catch (err) {
+    if (err instanceof T212Error && err.code === "not_found") return { found: false, message };
+    throw err;
+  }
+}
+
 const paging = {
   cursor: z
     .string()
@@ -91,7 +101,12 @@ export function createMcpServer(getClient: GetClient, transport: "stdio" | "http
     "One open position by Trading 212 ticker (e.g. AAPL_US_EQ). Use search_instruments to find a ticker.",
     { ticker: z.string().min(1).describe("Trading 212 ticker, e.g. AAPL_US_EQ") },
     async (c, { ticker }) => {
-      const [position] = await c.positions(ticker);
+      const positions = await c.positions(ticker).catch((err) => {
+        // Trading 212 answers 404, not [], for a ticker with no open position.
+        if (err instanceof T212Error && err.code === "not_found") return [];
+        throw err;
+      });
+      const [position] = positions;
       return position
         ? { found: true, position }
         : { found: false, message: `No open position for ${ticker}.` };
@@ -106,7 +121,11 @@ export function createMcpServer(getClient: GetClient, transport: "stdio" | "http
     "get_order",
     "One pending order by id.",
     { id: z.number().int().describe("Order id") },
-    async (c, { id }) => ({ order: await c.order(id) }),
+    async (c, { id }) =>
+      orNotFound(
+        c.order(id).then((order) => ({ order })),
+        `No pending order with id ${id}. Filled and cancelled orders are in get_order_history.`,
+      ),
   );
 
   tool(
@@ -207,7 +226,11 @@ export function createMcpServer(getClient: GetClient, transport: "stdio" | "http
     "get_pie",
     "One pie's settings and instruments. Deprecated upstream: Trading 212 no longer updates the pies API, though it still works.",
     { id: z.number().int().describe("Pie id") },
-    async (c, { id }) => ({ ...(await c.pie(id)) }),
+    async (c, { id }) =>
+      orNotFound(
+        c.pie(id).then((pie) => ({ ...pie })),
+        `No pie with id ${id}. Use list_pies to see pie ids.`,
+      ),
   );
 
   return server;
