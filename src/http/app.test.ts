@@ -84,10 +84,15 @@ const login = (
   req: ReturnType<typeof setup>["req"],
   fields: Record<string, string>,
   ip = "203.0.113.7",
+  extraHeaders: Record<string, string> = {},
 ) =>
   req("/authorize/login", {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": ip },
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      "cf-connecting-ip": ip,
+      ...extraHeaders,
+    },
     body: new URLSearchParams(fields).toString(),
   });
 
@@ -242,6 +247,34 @@ describe("HTTP + OAuth", () => {
     expect((await login(s.req, { request_id: again.requestId, password: "nope" })).status).toBe(
       401,
     );
+  });
+
+  it("a spoofed X-Forwarded-For does not reset the per-IP limit", async () => {
+    const s = setup();
+    const { client_id } = await register(s.req);
+    const { requestId } = await startAuthorize(s.req, client_id, pkce().challenge);
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const r = await login(s.req, { request_id: requestId, password: "nope" }, "203.0.113.9", {
+        "x-forwarded-for": `198.51.100.${i}`,
+      });
+      statuses.push(r.status);
+    }
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
+  });
+
+  it("caps failed logins across all IPs at 20 per 15 minutes", async () => {
+    const s = setup();
+    const { client_id } = await register(s.req);
+    const { requestId } = await startAuthorize(s.req, client_id, pkce().challenge);
+    for (let i = 0; i < 20; i++) {
+      expect(
+        (await login(s.req, { request_id: requestId, password: "nope" }, `192.0.2.${i}`)).status,
+      ).toBe(401);
+    }
+    expect(
+      (await login(s.req, { request_id: requestId, password: PASSWORD }, "192.0.2.250")).status,
+    ).toBe(429);
   });
 
   it("rejects bad Trading 212 credentials and stores nothing", async () => {

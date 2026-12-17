@@ -31,12 +31,13 @@ export interface AppDeps {
 
 export const LOGIN_MAX_FAILURES = 5;
 export const LOGIN_WINDOW_MS = 15 * 60_000;
+/** Cap across all IPs: holds even if a request reaches the origin directly with a forged IP header. */
+export const LOGIN_MAX_GLOBAL_FAILURES = 20;
 
 function clientIp(c: { req: { header: (n: string) => string | undefined } }) {
-  // Behind Coolify's Traefik; the container port is not exposed directly.
-  return (
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? c.req.header("x-real-ip") ?? "direct"
-  );
+  // Cloudflare sets CF-Connecting-IP and overwrites any client value. X-Forwarded-For is not used:
+  // Traefik passes the client's own value through, so it is spoofable.
+  return c.req.header("cf-connecting-ip") ?? c.req.header("x-real-ip") ?? "direct";
 }
 
 export function createApp(deps: AppDeps) {
@@ -87,6 +88,11 @@ export function createApp(deps: AppDeps) {
   const failures = new Map<string, number[]>();
   const recentFailures = (ip: string) =>
     (failures.get(ip) ?? []).filter((t) => t > now() - LOGIN_WINDOW_MS);
+  let globalFailures: number[] = [];
+  const recentGlobalFailures = () => {
+    globalFailures = globalFailures.filter((t) => t > now() - LOGIN_WINDOW_MS);
+    return globalFailures.length;
+  };
 
   function currentSummary() {
     const row = loadCredential();
@@ -148,7 +154,10 @@ export function createApp(deps: AppDeps) {
 
     const result = (r: EventFields["app.auth.result"]) => event.set({ "app.auth.result": r });
 
-    if (recentFailures(ip).length >= LOGIN_MAX_FAILURES) {
+    if (
+      recentFailures(ip).length >= LOGIN_MAX_FAILURES ||
+      recentGlobalFailures() >= LOGIN_MAX_GLOBAL_FAILURES
+    ) {
       result("rate_limited");
       return c.html(
         <MessagePage
@@ -186,6 +195,7 @@ export function createApp(deps: AppDeps) {
 
     if (!verifyPassword(field("password"), deps.adminPasswordHash)) {
       failures.set(ip, [...recentFailures(ip), now()]);
+      globalFailures.push(now());
       result("bad_password");
       return again("Wrong admin password.", 401);
     }

@@ -85,7 +85,7 @@ Later logins can leave the key fields empty to keep the stored key. Entering a n
 - **One owner.** The hosted instance stores one Trading 212 credential.
 - **Encryption.** The key and secret are encrypted with AES-256-GCM. OAuth codes and tokens are stored only as SHA-256 hashes.
 - **Tokens.** Access tokens last 1 hour. Refresh tokens last 30 days and change on every use.
-- **Login limits.** After 5 failed admin-password attempts, an IP is locked out for 15 minutes.
+- **Login limits.** After 5 failed admin-password attempts, an IP is locked out for 15 minutes. After 20 failures from any mix of IPs, the login page locks for everyone for 15 minutes. The IP comes from `CF-Connecting-IP`, so deploy behind Cloudflare, or change `clientIp` for your proxy.
 - **Telemetry.** It never records request bodies, the `Authorization` header, keys, secrets or tokens. A test enforces this.
 - **IP lock.** You can lock the Trading 212 key to your server's IP in Trading 212's API settings. Use a separate, unlocked key for stdio on your laptop.
 
