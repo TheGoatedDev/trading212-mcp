@@ -1,0 +1,74 @@
+{
+  "name": "trading212-mcp",
+  "version": "0.0.0",
+  "description": "Read-only Model Context Protocol server for the Trading 212 API (stdio + OAuth-protected Streamable HTTP)",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "trading212-mcp": "dist/stdio.js"
+  },
+  "files": [
+    "dist",
+    "drizzle",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheGoatedDev/trading212-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "trading212",
+    "model-context-protocol"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev:stdio": "tsx src/stdio.ts",
+    "dev:http": "tsx --import ./src/telemetry/instrumentation.ts src/http/main.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "gen:t212": "openapi-typescript spec/t212-openapi.yaml -o src/t212/schema.d.ts",
+    "hash-password": "tsx src/scripts/hash-password.ts",
+    "db:generate": "drizzle-kit generate",
+    "prepare": "husky || true"
+  },
+  "dependencies": {
+    "@hono/mcp": "catalog:",
+    "@hono/node-server": "catalog:",
+    "@hono/otel": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
+    "@opentelemetry/api": "catalog:",
+    "@opentelemetry/exporter-trace-otlp-http": "catalog:",
+    "@opentelemetry/instrumentation-undici": "catalog:",
+    "@opentelemetry/sdk-node": "catalog:",
+    "@opentelemetry/sdk-trace": "catalog:",
+    "@t3-oss/env-core": "catalog:",
+    "better-sqlite3": "catalog:",
+    "drizzle-orm": "catalog:",
+    "hono": "catalog:",
+    "openapi-fetch": "catalog:",
+    "pino": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@commitlint/cli": "catalog:",
+    "@commitlint/config-conventional": "catalog:",
+    "@types/better-sqlite3": "catalog:",
+    "@types/node": "catalog:",
+    "drizzle-kit": "catalog:",
+    "husky": "catalog:",
+    "lint-staged": "catalog:",
+    "openapi-typescript": "catalog:",
+    "syncpack": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
