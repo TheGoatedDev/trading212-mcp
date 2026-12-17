@@ -1,0 +1,50 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
+
+export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+export const randomToken = (bytes = 32) => randomBytes(bytes).toString("base64url");
+
+/** ENCRYPTION_KEY is 32 random bytes, base64. Generate with `openssl rand -base64 32`. */
+export function parseKey(b64: string): Buffer {
+  const key = Buffer.from(b64, "base64");
+  if (key.length !== 32) throw new Error("ENCRYPTION_KEY must be 32 bytes, base64-encoded");
+  return key;
+}
+
+/** AES-256-GCM. Output: base64url(iv).base64url(tag).base64url(ciphertext). */
+export function encrypt(key: Buffer, plaintext: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), ct].map((b) => b.toString("base64url")).join(".");
+}
+
+export function decrypt(key: Buffer, blob: string): string {
+  const [iv, tag, ct] = blob.split(".").map((p) => Buffer.from(p, "base64url"));
+  if (!iv || !tag || !ct) throw new Error("malformed ciphertext");
+  const decipher = createDecipheriv("aes-256-gcm", key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ct), decipher.final()]).toString("utf8");
+}
+
+/** Password hash format: scrypt$<salt b64url>$<hash b64url>, N=16384 r=8 p=1. */
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 32);
+  return `scrypt$${salt.toString("base64url")}$${hash.toString("base64url")}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [scheme, salt, hash] = stored.split("$");
+  if (scheme !== "scrypt" || !salt || !hash) return false;
+  const expected = Buffer.from(hash, "base64url");
+  const actual = scryptSync(password, Buffer.from(salt, "base64url"), expected.length);
+  return timingSafeEqual(actual, expected);
+}

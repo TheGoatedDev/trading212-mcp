@@ -22,6 +22,7 @@ catalog:
   drizzle-kit: 0.31.11
   drizzle-orm: 0.45.4
   hono: 4.13.26
+  hono-rate-limiter: 0.5.4
   husky: 9.1.7
   lint-staged: 17.7.0
   openapi-fetch: 0.17.0

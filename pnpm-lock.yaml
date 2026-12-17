@@ -240,6 +240,9 @@ catalogs:
     hono:
       specifier: 4.13.26
       version: 4.13.26
+    hono-rate-limiter:
+      specifier: 0.5.4
+      version: 0.5.4
     husky:
       specifier: 9.1.7
       version: 9.1.7
@@ -314,6 +317,9 @@ importers:
       hono:
         specifier: 'catalog:'
         version: 4.13.26
+      hono-rate-limiter:
+        specifier: 'catalog:'
+        version: 0.5.4(hono@4.13.26)
       openapi-fetch:
         specifier: 'catalog:'
         version: 0.17.0
