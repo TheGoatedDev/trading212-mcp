@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">trading212-mcp</title>
+  <rect width="128" height="128" rx="28" fill="#14161a"/>
+  <!-- three candlesticks: the portfolio being read -->
+  <g stroke-linecap="round" stroke-width="4">
+    <path d="M38 34v60" stroke="#f4f4f5"/>
+    <path d="M64 24v56" stroke="#22c55e"/>
+    <path d="M90 40v52" stroke="#f4f4f5"/>
+  </g>
+  <rect x="30" y="50" width="16" height="30" rx="3" fill="#f4f4f5"/>
+  <rect x="56" y="34" width="16" height="34" rx="3" fill="#22c55e"/>
+  <rect x="82" y="54" width="16" height="26" rx="3" fill="#f4f4f5"/>
+  <!-- baseline: read-only, nothing below it moves -->
+  <path d="M24 104h80" stroke="#22c55e" stroke-width="6" stroke-linecap="round"/>
+</svg>
