@@ -4,7 +4,7 @@
 
 # trading212-mcp
 
-**Ask Claude about your Trading 212 portfolio. It can read everything and trade nothing.**
+**Let your AI agent read your Trading 212 portfolio. It can read everything and trade nothing.**
 
 [![CI](https://github.com/TheGoatedDev/trading212-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/TheGoatedDev/trading212-mcp/actions/workflows/ci.yml) [![MCP](https://img.shields.io/badge/MCP-stdio%20%7C%20HTTP-14161a)](https://modelcontextprotocol.io) [![Node 24](https://img.shields.io/badge/node-24-22c55e?logo=nodedotjs&logoColor=white)](https://nodejs.org) [![License: MIT](https://img.shields.io/badge/license-MIT-14161a)](LICENSE)
 
@@ -14,11 +14,15 @@
 
 <br>
 
-```console
-$ claude mcp add --transport http trading212 https://t212.example.com/mcp
-$ claude
-> Which of my positions are down more than 10%, and what have they paid in dividends this year?
+```json
+{
+  "mcpServers": {
+    "trading212": { "url": "https://t212.example.com/mcp" }
+  }
+}
 ```
+
+> Which of my positions are down more than 10%, and what have they paid in dividends this year?
 
 trading212-mcp is a [Model Context Protocol](https://modelcontextprotocol.io) server for the [Trading 212 public API](https://docs.trading212.com/api). Every read endpoint Trading 212 offers is an MCP tool: account cash, positions, orders, order history, dividends, transactions, CSV exports, instruments, exchanges and pies.
 
@@ -39,10 +43,23 @@ You need Node 24 and pnpm. The package isn't on npm yet, so build from source:
 ```sh
 git clone https://github.com/TheGoatedDev/trading212-mcp && cd trading212-mcp
 pnpm install && pnpm build
-claude mcp add trading212 \
-  -e T212_API_KEY=... -e T212_API_SECRET=... -e T212_ENV=live \
-  -- node "$PWD/dist/stdio.js"
 ```
+
+Then add it to any MCP client (Claude Code, Claude Desktop, Cursor, VS Code, Codex, ...). Most take this JSON:
+
+```json
+{
+  "mcpServers": {
+    "trading212": {
+      "command": "node",
+      "args": ["/path/to/trading212-mcp/dist/stdio.js"],
+      "env": { "T212_API_KEY": "...", "T212_API_SECRET": "...", "T212_ENV": "live" }
+    }
+  }
+}
+```
+
+With Claude Code: `claude mcp add trading212 -e T212_API_KEY=... -e T212_API_SECRET=... -e T212_ENV=live -- node "$PWD/dist/stdio.js"`.
 
 `T212_ENV` is `live` or `demo` (default `demo`). Create the key in the Trading 212 app under Settings, API.
 
@@ -84,7 +101,7 @@ docker run -p 3000:3000 -v t212-data:/data \
   trading212-mcp
 ```
 
-Then `claude mcp add --transport http trading212 https://t212.example.com/mcp`. The client opens the login page:
+Then add `https://t212.example.com/mcp` as a remote (Streamable HTTP) server in your MCP client, for example `claude mcp add --transport http trading212 https://t212.example.com/mcp`. The client opens the login page:
 
 1. Enter the admin password.
 2. Pick live or demo and enter the Trading 212 key and secret. The server checks them with Trading 212 before storing them.
